@@ -47,6 +47,27 @@ export const getAtRiskStudents = async () => {
   });
 };
 
+export const getFeeDefaultRisk = async () => {
+  const { rows } = await pool.query(`
+    SELECT
+      s.id,
+      u.name,
+      s.roll_number,
+      s.department,
+      COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW())::int AS overdue_count,
+      COALESCE(SUM(f.amount) FILTER (WHERE f.status = 'Pending'), 0)::float AS pending_amount,
+      MAX(f.payment_date) AS last_paid_date
+    FROM students s
+    JOIN users u ON u.id = s.user_id
+    JOIN fees f ON f.student_id = s.id
+    GROUP BY s.id, u.name, s.roll_number, s.department
+    HAVING COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW()) > 0
+    ORDER BY overdue_count DESC, pending_amount DESC
+    LIMIT 50
+  `);
+  return rows;
+};
+
 export const getFullContext = async () => {
   const [students, fees, courses, attendance, results, staff, hostel, library] = await Promise.all([
     pool.query(`
@@ -84,14 +105,14 @@ export const getFullContext = async () => {
       GROUP BY s.department
     `),
     pool.query(`
-      SELECT u.name AS student_name, s.department, e.name AS exam_name,
+      SELECT u.name AS student_name, s.department, co.name AS course_name,
              r.marks_obtained, ex.total_marks, r.grade,
              ROUND((r.marks_obtained::numeric / NULLIF(ex.total_marks,0) * 100),1)::float AS score_pct
       FROM results r
       JOIN students s ON s.id = r.student_id
       JOIN users u ON u.id = s.user_id
       JOIN exams ex ON ex.id = r.exam_id
-      JOIN courses e ON e.id = ex.course_id
+      JOIN courses co ON co.id = ex.course_id
       ORDER BY score_pct ASC LIMIT 100
     `),
     pool.query(`
@@ -101,8 +122,9 @@ export const getFullContext = async () => {
     `),
     pool.query(`
       SELECT name, room_number, type, capacity, occupied,
+             (capacity - occupied) AS available_seats,
              ROUND((occupied::numeric / NULLIF(capacity,0) * 100),1)::float AS occupancy_pct
-      FROM hostel_rooms ORDER BY occupancy_pct DESC
+      FROM hostel_rooms ORDER BY type, room_number
     `),
     pool.query(`
       SELECT title, author, category, quantity, available
@@ -120,23 +142,4 @@ export const getFullContext = async () => {
     hostelRooms: hostel.rows,
     library: library.rows,
   };
-};
-  const { rows } = await pool.query(`
-    SELECT
-      s.id,
-      u.name,
-      s.roll_number,
-      s.department,
-      COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW())::int AS overdue_count,
-      COALESCE(SUM(f.amount) FILTER (WHERE f.status = 'Pending'), 0)::float AS pending_amount,
-      MAX(f.payment_date) AS last_paid_date
-    FROM students s
-    JOIN users u ON u.id = s.user_id
-    JOIN fees f ON f.student_id = s.id
-    GROUP BY s.id, u.name, s.roll_number, s.department
-    HAVING COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW()) > 0
-    ORDER BY overdue_count DESC, pending_amount DESC
-    LIMIT 50
-  `);
-  return rows;
 };
