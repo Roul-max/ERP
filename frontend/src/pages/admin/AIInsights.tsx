@@ -52,12 +52,14 @@ const AIInsights: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    client.get('/ai/risk-students')
-      .then((r) => setRiskStudents(r.data.data.students))
+    client.get('/ai/risk-students', { ui: { silent: true } } as any)
+      .then((r) => setRiskStudents(r.data.data.students ?? []))
+      .catch(() => {})
       .finally(() => setLoadingRisk(false));
 
-    client.get('/ai/fee-defaults')
-      .then((r) => setFeeDefaults(r.data.data.students))
+    client.get('/ai/fee-defaults', { ui: { silent: true } } as any)
+      .then((r) => setFeeDefaults(r.data.data.students ?? []))
+      .catch(() => {})
       .finally(() => setLoadingFee(false));
   }, []);
 

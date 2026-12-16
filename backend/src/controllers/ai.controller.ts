@@ -43,8 +43,9 @@ export const askAI = asyncHandler(async (req: Request, res: Response) => {
         content: `Data:\n${JSON.stringify(context ?? {}, null, 2)}\n\nQuestion: ${question}`,
       },
     ],
-    max_tokens: 300,
+    max_completion_tokens: 300,
   });
 
-  single(res, { answer: completion.choices[0].message.content });
+  const answer = completion.choices[0]?.message?.content ?? 'No response from AI.';
+  single(res, { answer });
 });
