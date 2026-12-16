@@ -33,7 +33,7 @@ export const askAI = asyncHandler(async (req: Request, res: Response) => {
 
   try {
     const completion = await groq.chat.completions.create({
-      model: 'llama3-70b-8192',
+      model: 'llama-3.1-8b-instant',
       messages: [
         {
           role: 'system',
