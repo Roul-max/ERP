@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { AlertTriangle, BrainCircuit, Send } from 'lucide-react';
+import { BrainCircuit, Send } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import client from '../../api/client';
 import Card from '../../components/ui/Card';
 import PageHeader from '../../components/ui/PageHeader';
@@ -193,9 +194,11 @@ const AIInsights: React.FC = () => {
                 <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
                   m.role === 'user'
                     ? 'bg-blue-600 text-white rounded-br-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-bl-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-bl-sm prose prose-sm dark:prose-invert max-w-none'
                 }`}>
-                  {m.content}
+                  {m.role === 'user' ? m.content : (
+                    <ReactMarkdown>{m.content}</ReactMarkdown>
+                  )}
                 </div>
               </div>
             ))}
