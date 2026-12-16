@@ -81,15 +81,22 @@ const AIInsights: React.FC = () => {
       highRiskCount: riskStudents.filter((s) => s.risk_level === 'High').length,
       feeDefaultCount: feeDefaults.length,
       totalPendingAmount: feeDefaults.reduce((s, r) => s + r.pending_amount, 0),
-      departmentRiskBreakdown: riskStudents.reduce<Record<string, number>>((acc, s) => {
-        acc[s.department] = (acc[s.department] || 0) + 1;
-        return acc;
-      }, {}),
-      topFeeDefaulters: feeDefaults.slice(0, 5).map((s) => ({
+      atRiskStudents: riskStudents.map((s) => ({
         name: s.name,
+        roll_number: s.roll_number,
         department: s.department,
-        overdue: s.overdue_count,
-        pending: s.pending_amount,
+        batch: s.batch,
+        attendance_pct: s.attendance_pct,
+        avg_score: s.avg_score,
+        risk_level: s.risk_level,
+        risk_factors: s.risk_factors,
+      })),
+      feeDefaulters: feeDefaults.map((s) => ({
+        name: s.name,
+        roll_number: s.roll_number,
+        department: s.department,
+        overdue_count: s.overdue_count,
+        pending_amount: s.pending_amount,
       })),
     };
 

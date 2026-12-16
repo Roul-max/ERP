@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import OpenAI from 'openai';
 import { asyncHandler } from '../utils/asyncHandler';
 import { single } from '../utils/respond';
-import { getAtRiskStudents, getFeeDefaultRisk } from '../services/ai.service';
+import { getAtRiskStudents, getFeeDefaultRisk, getFullContext } from '../services/ai.service';
 
 export const atRiskStudents = asyncHandler(async (_req: Request, res: Response) => {
   const data = await getAtRiskStudents();
@@ -32,16 +32,18 @@ export const askAI = asyncHandler(async (req: Request, res: Response) => {
   });
 
   try {
+    const dbContext = await getFullContext();
+
     const completion = await groq.chat.completions.create({
       model: 'openai/gpt-oss-120b',
       messages: [
         {
           role: 'system',
-          content: 'You are a university ERP assistant. Answer concisely based only on the provided data. If the data does not contain enough information, say so.',
+          content: `You are an AI assistant for a university ERP system. You have access to real live data from the university database.\n\nAlways respond in clean markdown:\n- Use **bold** for names, numbers, and key metrics\n- Use bullet points for lists of students\n- Use ## headers to separate sections for multi-part answers\n- Always include name, department, and the relevant metric (attendance %, score, or pending amount) when listing students\n- Keep answers concise and data-driven\n- If something is not in the data, say so clearly`,
         },
         {
           role: 'user',
-          content: `Data:\n${JSON.stringify(context ?? {}, null, 2)}\n\nQuestion: ${question}`,
+          content: `University Data:\n${JSON.stringify(dbContext, null, 2)}\n\nQuestion: ${question}`,
         },
       ],
     });
