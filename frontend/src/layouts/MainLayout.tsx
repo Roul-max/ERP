@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, BookOpen, Settings, LogOut, Menu, X,
   CalendarCheck, Moon, Sun, Library, DollarSign, ClipboardList,
   FileText, Briefcase, BarChart2, TrendingUp, MessageSquare,
-  Calendar, Building2, GraduationCap, ChevronRight, ShieldCheck,
+  Calendar, Building2, GraduationCap, ChevronRight, ShieldCheck, BrainCircuit,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -131,6 +131,7 @@ const MainLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
               <NavItem to="/reports"      icon={BarChart2}      label="Reports"        collapsed={collapsed} />
               <NavItem to="/analytics"    icon={TrendingUp}     label="Analytics"      collapsed={collapsed} />
               <NavItem to="/audit"         icon={ShieldCheck}    label="Audit Log"      collapsed={collapsed} />
+              <NavItem to="/ai-insights"   icon={BrainCircuit}   label="AI Insights"    collapsed={collapsed} />
               <NavItem to="/settings"     icon={Settings}       label="Settings"       collapsed={collapsed} />
             </>
           )}

@@ -28,6 +28,7 @@ const Analytics = React.lazy(() => import('./pages/admin/Analytics'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const Hostel = React.lazy(() => import('./pages/admin/Hostel'));
 const AuditLog = React.lazy(() => import('./pages/admin/AuditLog'));
+const AIInsights = React.lazy(() => import('./pages/admin/AIInsights'));
 
 // Faculty Pages
 const MyCourses = React.lazy(() => import('./pages/faculty/MyCourses'));
@@ -153,6 +154,11 @@ const App: React.FC = () => {
                           <Route path="/audit" element={
                             <ProtectedRoute allowedRoles={['admin']}>
                               <AuditLog />
+                            </ProtectedRoute>
+                          } />
+                          <Route path="/ai-insights" element={
+                            <ProtectedRoute allowedRoles={['admin']}>
+                              <AIInsights />
                             </ProtectedRoute>
                           } />
 

@@ -30,6 +30,7 @@ import academicsRoutes from "./routes/academics.routes";
 import staffRoutes from "./routes/staff.routes";
 import auditRoutes from "./routes/audit.routes";
 import enrollmentRoutes from "./routes/enrollment.routes";
+import aiRoutes from "./routes/ai.routes";
 
 const app = express();
 
@@ -110,6 +111,7 @@ app.use("/api/v1/academics", academicsRoutes);
 app.use("/api/v1/staff", staffRoutes);
 app.use("/api/v1/audit", auditRoutes);
 app.use("/api/v1/enrollments", enrollmentRoutes);
+app.use("/api/v1/ai", aiRoutes);
 
 /* =====================================================
    Health Check
