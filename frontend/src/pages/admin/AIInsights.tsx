@@ -93,10 +93,11 @@ const AIInsights: React.FC = () => {
     };
 
     try {
-      const res = await client.post('/ai/ask', { question: q, context });
+      const res = await client.post('/ai/ask', { question: q, context }, { ui: { silent: true } } as any);
       setMessages((prev) => [...prev, { role: 'assistant', content: res.data.data.answer }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Sorry, I could not process that request.' }]);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message ?? 'Sorry, I could not process that request.';
+      setMessages((prev) => [...prev, { role: 'assistant', content: `Error: ${msg}` }]);
     } finally {
       setAsking(false);
     }
