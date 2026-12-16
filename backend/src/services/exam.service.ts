@@ -98,6 +98,6 @@ export const getExamResults = async (examId: string) => {
     id: r.id, exam_id: r.exam_id, student_id: r.student_id,
     marks_obtained: r.marks_obtained, grade: r.grade,
     created_at: r.created_at, updated_at: r.updated_at,
-    student: { id: r.student_id, rollNumber: r.roll_number, user: { name: r.student_name, email: r.student_email } },
+    student: { id: r.student_id, roll_number: r.roll_number, user: { name: r.student_name, email: r.student_email } },
   }));
 };

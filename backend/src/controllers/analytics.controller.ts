@@ -20,27 +20,22 @@ export const getOverview = asyncHandler(async (req: AuthRequest, res: Response) 
       pool.query(`SELECT batch, COUNT(*)::int AS count FROM students GROUP BY batch ORDER BY batch`),
       pool.query(
         `SELECT TO_CHAR(COALESCE(payment_date, due_date),'YYYY-MM') AS month, SUM(amount)::float AS amount, COUNT(*)::int AS count
-         FROM fees WHERE status='Paid' AND COALESCE(payment_date, due_date) >= NOW() - ($1 || ' days')::interval
-         GROUP BY month ORDER BY month`,
-        [rangeDays]
+         FROM fees WHERE status='Paid'
+         GROUP BY month ORDER BY month DESC LIMIT 12`
       ),
       pool.query(
         `SELECT TO_CHAR(due_date,'YYYY-MM') AS month, SUM(amount)::float AS amount, COUNT(*)::int AS count
-         FROM fees WHERE status='Pending' AND due_date >= NOW() - ($1 || ' days')::interval
-         GROUP BY month ORDER BY month`,
-        [rangeDays]
+         FROM fees WHERE status='Pending'
+         GROUP BY month ORDER BY month DESC LIMIT 12`
       ),
       pool.query(
         `SELECT type, SUM(amount)::float AS amount, COUNT(*)::int AS count
-         FROM fees WHERE due_date >= NOW() - ($1 || ' days')::interval
-         GROUP BY type ORDER BY amount DESC`,
-        [rangeDays]
+         FROM fees GROUP BY type ORDER BY amount DESC`
       ),
       pool.query(
         `SELECT TO_CHAR(created_at,'YYYY-MM-DD') AS day, COUNT(*)::int AS count
-         FROM users WHERE created_at >= NOW() - ($1 || ' days')::interval
-         GROUP BY day ORDER BY day`,
-        [rangeDays]
+         FROM users WHERE created_at >= NOW() - '365 days'::interval
+         GROUP BY day ORDER BY day`
       ),
       pool.query(`SELECT COUNT(*)::int AS c FROM notifications WHERE recipient_id=$1 AND read=FALSE`, [req.user.id]),
       pool.query(

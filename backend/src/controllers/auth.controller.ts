@@ -13,8 +13,8 @@ const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KE
 
 const USER_FIELDS = `id, name, email, role, avatar, is_active, notif_email, notif_in_app, notif_sms`;
 
-const generateAccessToken = (id: string) =>
-  jwt.sign({ id }, process.env.JWT_SECRET!, { expiresIn: '15m' });
+const generateAccessToken = (id: string, name: string, email: string, role: string) =>
+  jwt.sign({ id, name, email, role }, process.env.JWT_SECRET!, { expiresIn: '15m' });
 
 const generateRefreshToken = (id: string) =>
   jwt.sign({ id }, process.env.JWT_REFRESH_SECRET!, { expiresIn: '7d' });
@@ -27,8 +27,13 @@ const safeUser = (row: any) => ({
   avatar: row.avatar ?? null,
 });
 
-const issueTokens = async (userId: string, res: Response) => {
-  const accessToken  = generateAccessToken(userId);
+const issueTokens = async (userId: string, res: Response, user?: { name: string; email: string; role: string }) => {
+  let u = user;
+  if (!u) {
+    const { rows } = await pool.query(`SELECT name, email, role FROM users WHERE id=$1`, [userId]);
+    u = rows[0];
+  }
+  const accessToken  = generateAccessToken(userId, u!.name, u!.email, u!.role);
   const refreshToken = generateRefreshToken(userId);
 
   const hashed  = crypto.createHash('sha256').update(refreshToken).digest('hex');
@@ -63,7 +68,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new AppError('Invalid email or password', 401);
   }
 
-  const token = await issueTokens(user.id, res);
+  const token = await issueTokens(user.id, res, { name: user.name, email: user.email, role: user.role });
   res.json({ ...safeUser(user), token });
 });
 
@@ -124,7 +129,7 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
 
   const { rows } = await pool.query(query, params);
   if (!rows[0]) throw new AppError('User not found', 404);
-  const token = generateAccessToken(rows[0].id);
+  const token = generateAccessToken(rows[0].id, rows[0].name, rows[0].email, rows[0].role);
   res.json({ ...safeUser(rows[0]), token });
 });
 
@@ -148,7 +153,7 @@ export const changePassword = asyncHandler(async (req: AuthRequest, res: Respons
   );
   // Revoke all existing refresh tokens on password change
   await pool.query(`DELETE FROM refresh_tokens WHERE user_id = $1`, [req.user.id]);
-  const token = await issueTokens(updated[0].id, res);
+  const token = await issueTokens(updated[0].id, res, { name: updated[0].name, email: updated[0].email, role: updated[0].role });
   res.json({ ...safeUser(updated[0]), token });
 });
 
@@ -256,7 +261,7 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
     `UPDATE users SET password=$1, reset_token=NULL, reset_expire=NULL WHERE id=$2 RETURNING ${USER_FIELDS}`,
     [hash, rows[0].id]
   );
-  const token = await issueTokens(updated[0].id, res);
+  const token = await issueTokens(updated[0].id, res, { name: updated[0].name, email: updated[0].email, role: updated[0].role });
   res.json({ ...safeUser(updated[0]), token });
 });
 

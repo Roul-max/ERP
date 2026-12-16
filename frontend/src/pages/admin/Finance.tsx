@@ -130,7 +130,7 @@ const Finance: React.FC = () => {
               head: [['Student', 'Roll No', 'Type', 'Amount', 'Due Date', 'Status']],
               body: fees.map((f: any) => [
                 f.student?.user?.name || 'Unknown',
-                f.student?.rollNumber || '',
+                f.student?.roll_number || '',
                 f.type,
                 `₹${Number(f.amount).toLocaleString('en-IN')}`,
                 new Date(f.due_date).toLocaleDateString('en-IN'),
@@ -225,7 +225,7 @@ const Finance: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{student?.user?.name || 'Unknown'}</p>
-                    <p className="text-xs text-slate-400 font-mono">{student?.rollNumber}</p>
+                    <p className="text-xs text-slate-400 font-mono">{student?.roll_number}</p>
                   </div>
                   <div className="hidden sm:flex items-center gap-6 shrink-0">
                     <div className="text-right">
