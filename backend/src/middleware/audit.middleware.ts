@@ -37,7 +37,7 @@ export const auditLog = (req: Request, res: Response, next: NextFunction) => {
   const originalJson = res.json.bind(res) as typeof res.json;
   res.json = function (body: any) {
     if (res.statusCode < 400) {
-      const userId   = req.user?.id ?? null;
+      const userId   = (req as any).user?.id ?? null;
       const recordId = body?.id ?? req.params?.id ?? null;
       const ip       = req.ip ?? req.socket?.remoteAddress ?? null;
       // For DELETE, body is usually {message:'...'} — store req.params as old_data
