@@ -15,6 +15,19 @@ const Students: React.FC = () => {
   const [filters, setFilters] = useState({ name: '', department: '', batch: '' });
   const [page, setPage] = useState(1);
   const [sortConfig, setSortConfig] = useState({ field: 'createdAt', direction: 'desc' as 'asc' | 'desc' });
+  const [departments, setDepartments] = useState<string[]>([]);
+
+  useEffect(() => {
+    client.get('/students', { params: { limit: 1 }, ui: { silent: true } } as any)
+      .then(r => {
+        const depts = Array.from(new Set((r.data.students || []).map((s: any) => s.department))) as string[];
+        if (depts.length === 0) {
+          client.get('/analytics/overview', { ui: { silent: true } } as any)
+            .then(a => setDepartments((a.data.studentsByDepartment || []).map((d: any) => d.department)))
+            .catch(() => {});
+        } else setDepartments(depts);
+      }).catch(() => {});
+  }, []);
 
   const { data, loading, refetch } = useStudents({
     page, limit: 10,
@@ -50,10 +63,7 @@ const Students: React.FC = () => {
         </div>
         <select name="department" value={filters.department} onChange={handleFilterChange} className="input appearance-none sm:w-52">
           <option value="">All Departments</option>
-          <option>Computer Science</option>
-          <option>Electrical Engineering</option>
-          <option>Business Administration</option>
-          <option>Mechanical Engineering</option>
+          {departments.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
         <input name="batch" value={filters.batch} onChange={handleFilterChange} placeholder="Batch" className="input sm:w-28" />
         <Button variant="secondary" size="sm" onClick={() => { setFilters({ name: '', department: '', batch: '' }); setPage(1); }}>

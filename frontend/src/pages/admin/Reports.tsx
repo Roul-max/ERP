@@ -119,19 +119,32 @@ const Reports: React.FC = () => {
     }));
   }, [data]);
 
-  const exportAll = () => {
-    if (!data) return;
-    downloadFile(
-      `ace-reports-${rangeDays}d-${new Date().toISOString().slice(0, 10)}.json`,
-      "application/json",
-      JSON.stringify(data, null, 2)
-    );
+  const exportAll = async () => {
+    // Export full students list as CSV
+    try {
+      const res = await client.get('/students', { params: { limit: 500 }, ui: { silent: true } } as any);
+      const rows = (res.data.students || []).map((s: any) => ({
+        roll_number: s.roll_number,
+        name: s.user?.name || '',
+        email: s.user?.email || '',
+        department: s.department,
+        batch: s.batch,
+        contact: s.contact_number || '',
+        address: s.address || '',
+        created_at: new Date(s.created_at).toLocaleDateString('en-IN'),
+      }));
+      downloadFile(
+        `students-${new Date().toISOString().slice(0, 10)}.csv`,
+        'text/csv',
+        toCsv(rows)
+      );
+    } catch {}
   };
 
   const downloadAttendanceCsv = () => {
     const rows = (data?.attendanceByDay || []).map((r) => ({
-      day: r.day,
-      attendanceRatePercent: r.rate,
+      date: r.day,
+      attendance_rate_pct: r.rate,
       present: r.present,
       late: r.late,
       absent: r.absent,
@@ -144,42 +157,44 @@ const Reports: React.FC = () => {
     );
   };
 
-  const downloadFeesCsv = () => {
-    const months = new Set<string>();
-    for (const r of data?.paidByMonth || []) months.add(r.month);
-    for (const r of data?.pendingByMonth || []) months.add(r.month);
-    const rows = [...months]
-      .sort((a, b) => a.localeCompare(b))
-      .map((month) => {
-        const paid = (data?.paidByMonth || []).find((p) => p.month === month);
-        const pending = (data?.pendingByMonth || []).find((p) => p.month === month);
-        return {
-          month,
-          paidAmount: paid?.amount ?? 0,
-          paidCount: paid?.count ?? 0,
-          pendingAmount: pending?.amount ?? 0,
-          pendingCount: pending?.count ?? 0,
-        };
-      });
-    downloadFile(
-      `fees-${rangeDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
-      "text/csv",
-      toCsv(rows)
-    );
+  const downloadFeesCsv = async () => {
+    try {
+      const res = await client.get('/finance/all', { params: { limit: 500 }, ui: { silent: true } } as any);
+      const rows = (res.data.fees || []).map((f: any) => ({
+        student_name: f.student?.user?.name || '',
+        roll_number: f.student?.roll_number || '',
+        department: f.student?.department || '',
+        fee_type: f.type,
+        amount: f.amount,
+        due_date: new Date(f.due_date).toLocaleDateString('en-IN'),
+        status: f.status,
+        payment_date: f.payment_date ? new Date(f.payment_date).toLocaleDateString('en-IN') : '',
+        transaction_id: f.transaction_id || '',
+      }));
+      downloadFile(
+        `fees-${new Date().toISOString().slice(0, 10)}.csv`,
+        'text/csv',
+        toCsv(rows)
+      );
+    } catch {}
   };
 
-  const downloadPerformanceCsv = () => {
-    const rows = (performanceSeries || []).map((r) => ({
-      date: r.date,
-      exam: r.name,
-      averagePercent: r.averagePercent,
-      submissions: r.submissions,
-    }));
-    downloadFile(
-      `performance-${rangeDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
-      "text/csv",
-      toCsv(rows)
-    );
+  const downloadPerformanceCsv = async () => {
+    try {
+      const res = await client.get('/exams/faculty', { ui: { silent: true } } as any)
+        .catch(() => client.get('/analytics/overview', { params: { rangeDays }, ui: { silent: true } } as any));
+      const rows = (performanceSeries || []).map((r) => ({
+        date: r.date,
+        exam_name: r.name,
+        average_score_pct: r.averagePercent,
+        total_submissions: r.submissions,
+      }));
+      downloadFile(
+        `performance-${rangeDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
+        'text/csv',
+        toCsv(rows)
+      );
+    } catch {}
   };
 
   return (
@@ -206,8 +221,8 @@ const Reports: React.FC = () => {
                 </button>
               ))}
             </div>
-            <Button onClick={exportAll} leftIcon={<Download size={18} />} disabled={!data || loading}>
-              Export data
+            <Button onClick={exportAll} leftIcon={<Download size={18} />} disabled={loading}>
+              Export Students CSV
             </Button>
           </div>
         }
