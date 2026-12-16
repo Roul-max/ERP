@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import OpenAI from 'openai';
 import { asyncHandler } from '../utils/asyncHandler';
 import { single } from '../utils/respond';
 import { getAtRiskStudents, getFeeDefaultRisk } from '../services/ai.service';
@@ -25,7 +26,6 @@ export const askAI = asyncHandler(async (req: Request, res: Response) => {
     });
   }
 
-  const OpenAI = (await import('openai')).default;
   const groq = new OpenAI({
     apiKey: process.env.GROQ_API_KEY,
     baseURL: 'https://api.groq.com/openai/v1',
