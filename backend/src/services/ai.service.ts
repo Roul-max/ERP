@@ -3,23 +3,9 @@ import pool from '../config/db';
 export const getAtRiskStudents = async () => {
   const { rows } = await pool.query(`
     SELECT
-      s.id,
-      u.name,
-      s.department,
-      s.batch,
-      s.roll_number,
-      ROUND(
-        COALESCE(
-          AVG(CASE WHEN ar.status = 'Present' OR ar.status = 'Late' THEN 100.0 ELSE 0 END),
-          0
-        ), 1
-      )::float AS attendance_pct,
-      ROUND(
-        COALESCE(
-          AVG(r.marks_obtained::numeric / NULLIF(e.total_marks, 0) * 100),
-          0
-        ), 1
-      )::float AS avg_score
+      s.id, u.name, s.department, s.batch, s.roll_number,
+      ROUND(COALESCE(AVG(CASE WHEN ar.status IN ('Present','Late') THEN 100.0 ELSE 0 END),0),1)::float AS attendance_pct,
+      ROUND(COALESCE(AVG(r.marks_obtained::numeric / NULLIF(e.total_marks,0) * 100),0),1)::float AS avg_score
     FROM students s
     JOIN users u ON u.id = s.user_id
     LEFT JOIN enrollments en ON en.student_id = s.id
@@ -29,10 +15,9 @@ export const getAtRiskStudents = async () => {
     LEFT JOIN exams e ON e.id = r.exam_id
     GROUP BY s.id, u.name, s.department, s.batch, s.roll_number
     HAVING
-      COALESCE(AVG(CASE WHEN ar.status = 'Present' OR ar.status = 'Late' THEN 100.0 ELSE 0 END), 0) < 75
-      OR COALESCE(AVG(r.marks_obtained::numeric / NULLIF(e.total_marks, 0) * 100), 0) < 50
-    ORDER BY attendance_pct ASC
-    LIMIT 50
+      COALESCE(AVG(CASE WHEN ar.status IN ('Present','Late') THEN 100.0 ELSE 0 END),0) < 75
+      OR COALESCE(AVG(r.marks_obtained::numeric / NULLIF(e.total_marks,0) * 100),0) < 50
+    ORDER BY attendance_pct ASC LIMIT 50
   `);
 
   return rows.map((r) => {
@@ -50,20 +35,16 @@ export const getAtRiskStudents = async () => {
 export const getFeeDefaultRisk = async () => {
   const { rows } = await pool.query(`
     SELECT
-      s.id,
-      u.name,
-      s.roll_number,
-      s.department,
-      COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW())::int AS overdue_count,
-      COALESCE(SUM(f.amount) FILTER (WHERE f.status = 'Pending'), 0)::float AS pending_amount,
+      s.id, u.name, s.roll_number, s.department,
+      COUNT(*) FILTER (WHERE f.status='Pending' AND f.due_date < NOW())::int AS overdue_count,
+      COALESCE(SUM(f.amount) FILTER (WHERE f.status='Pending'),0)::float AS pending_amount,
       MAX(f.payment_date) AS last_paid_date
     FROM students s
     JOIN users u ON u.id = s.user_id
     JOIN fees f ON f.student_id = s.id
     GROUP BY s.id, u.name, s.roll_number, s.department
-    HAVING COUNT(*) FILTER (WHERE f.status = 'Pending' AND f.due_date < NOW()) > 0
-    ORDER BY overdue_count DESC, pending_amount DESC
-    LIMIT 50
+    HAVING COUNT(*) FILTER (WHERE f.status='Pending' AND f.due_date < NOW()) > 0
+    ORDER BY overdue_count DESC, pending_amount DESC LIMIT 50
   `);
   return rows;
 };
@@ -93,79 +74,5 @@ export const getFullContext = async () => {
     libraryByCategory: library.rows,
     atRiskStudents: atRisk.rows,
     feeDefaulters: feeDefaults.rows,
-  };
-};
-  const [students, fees, courses, attendance, results, staff, hostel, library] = await Promise.all([
-    pool.query(`
-      SELECT u.name, s.roll_number, s.department, s.batch
-      FROM students s JOIN users u ON u.id = s.user_id
-      ORDER BY s.department, u.name LIMIT 100
-    `),
-    pool.query(`
-      SELECT u.name, s.department, f.type, f.amount, f.status, f.due_date, f.payment_date
-      FROM fees f
-      JOIN students s ON s.id = f.student_id
-      JOIN users u ON u.id = s.user_id
-      ORDER BY f.due_date DESC LIMIT 200
-    `),
-    pool.query(`
-      SELECT c.name, c.code, c.department, c.semester, c.credits,
-             u.name AS faculty_name,
-             COUNT(e.id)::int AS enrolled_count
-      FROM courses c
-      LEFT JOIN users u ON u.id = c.faculty_id
-      LEFT JOIN enrollments e ON e.course_id = c.id
-      GROUP BY c.id, u.name
-      ORDER BY c.department, c.semester
-    `),
-    pool.query(`
-      SELECT s.department,
-             COUNT(*) FILTER (WHERE ar.status='Present')::int AS present,
-             COUNT(*) FILTER (WHERE ar.status='Absent')::int AS absent,
-             COUNT(*) FILTER (WHERE ar.status='Late')::int AS late,
-             ROUND(AVG(CASE WHEN ar.status='Present' OR ar.status='Late' THEN 100.0 ELSE 0 END),1)::float AS avg_attendance_pct
-      FROM attendance_records ar
-      JOIN attendance_sessions sess ON sess.id = ar.session_id
-      JOIN courses c ON c.id = sess.course_id
-      JOIN students s ON s.id = ar.student_id
-      GROUP BY s.department
-    `),
-    pool.query(`
-      SELECT u.name AS student_name, s.department, co.name AS course_name,
-             r.marks_obtained, ex.total_marks, r.grade,
-             ROUND((r.marks_obtained::numeric / NULLIF(ex.total_marks,0) * 100),1)::float AS score_pct
-      FROM results r
-      JOIN students s ON s.id = r.student_id
-      JOIN users u ON u.id = s.user_id
-      JOIN exams ex ON ex.id = r.exam_id
-      JOIN courses co ON co.id = ex.course_id
-      ORDER BY score_pct ASC LIMIT 100
-    `),
-    pool.query(`
-      SELECT u.name, st.department, st.designation, st.salary
-      FROM staff st JOIN users u ON u.id = st.user_id
-      ORDER BY st.department
-    `),
-    pool.query(`
-      SELECT name, room_number, type, capacity, occupied,
-             (capacity - occupied) AS available_seats,
-             ROUND((occupied::numeric / NULLIF(capacity,0) * 100),1)::float AS occupancy_pct
-      FROM hostel_rooms ORDER BY type, room_number
-    `),
-    pool.query(`
-      SELECT title, author, category, quantity, available
-      FROM books ORDER BY available ASC LIMIT 50
-    `),
-  ]);
-
-  return {
-    students: students.rows,
-    fees: fees.rows,
-    courses: courses.rows,
-    attendanceByDepartment: attendance.rows,
-    examResults: results.rows,
-    staff: staff.rows,
-    hostelRooms: hostel.rows,
-    library: library.rows,
   };
 };
