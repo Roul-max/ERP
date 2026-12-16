@@ -47,7 +47,7 @@ export const auditLog = (req: Request, res: Response, next: NextFunction) => {
         `INSERT INTO audit_logs (user_id, action, table_name, record_id, old_data, new_data, ip_address)
          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [userId, action, tableName, recordId, oldData, newData, ip]
-      ).catch(() => {});
+      ).catch((err) => console.error('[AUDIT] insert failed:', err.message, { userId, action, tableName, recordId }));
     }
     return originalJson(body);
   };
