@@ -9,7 +9,7 @@ const toInt = (value: unknown, fallback: number) => {
 const isProd = process.env.NODE_ENV === "production";
 
 const windowMs = toInt(process.env.RATE_LIMIT_WINDOW_MS, isProd ? 15 * 60 * 1000 : 60 * 1000);
-const max = toInt(process.env.RATE_LIMIT_MAX, isProd ? 100 : 5000);
+const max = toInt(process.env.RATE_LIMIT_MAX, isProd ? 500 : 5000);
 const enabled = (process.env.RATE_LIMIT_ENABLED || "true").toLowerCase() !== "false";
 
 const noop: RequestHandler = (_req, _res, next) => next();
