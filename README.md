@@ -19,17 +19,20 @@ A production-ready, full-stack University ERP built with React, Node.js, and Pos
 - Tailwind CSS with dark/light mode
 - Recharts for analytics dashboards
 - React Hook Form + Zod for form validation
-- Axios with automatic JWT refresh token interceptor
+- Axios with automatic JWT refresh token interceptor + request queue
 - Socket.io client for real-time notifications
+- Custom data hooks (`useStudents`, `useFees`, `useAnalytics`, `useBooks`) — no inline fetch logic in pages
 
 **Backend**
 - Node.js + Express + TypeScript
 - PostgreSQL via raw `pg` driver — no ORM
-- JWT access tokens (15 min) embedded with user claims — zero DB hit per request
+- JWT access tokens (15 min) with embedded claims — zero DB hit per authenticated request
 - Refresh token rotation (7 days) stored as SHA-256 hash in DB, served via httpOnly cookie
-- Zod validation on every route
+- Zod validation on every route (students, courses, exams, finance, hostel, library)
+- Consistent `{ success, data }` response envelope across all endpoints
 - Winston structured logging
 - Socket.io for real-time broadcast
+- Fail-fast env validation on startup — throws before server binds if required vars are missing
 
 **Infrastructure**
 - Frontend: Vercel
@@ -46,16 +49,17 @@ A production-ready, full-stack University ERP built with React, Node.js, and Pos
 │  Vercel (React) │ ─────────────► │  Render (Express API) │
 │  + Vite build   │                │  + Socket.io          │
 └─────────────────┘                └──────────┬───────────┘
-                                              │ pg pool
+                                              │ pg pool (max 10)
                                    ┌──────────▼───────────┐
                                    │  Supabase PostgreSQL  │
+                                   │  + 21 perf indexes    │
                                    └──────────────────────┘
 ```
 
 **Auth flow**
 1. `POST /auth/login` → returns 15-min JWT (stored in `localStorage`) + sets 7-day refresh token in httpOnly cookie
 2. JWT payload carries `{ id, name, email, role }` — `protect` middleware reads claims directly, **no DB query per request**
-3. Axios interceptor catches 401 → calls `POST /auth/refresh` → rotates refresh token → retries original request transparently
+3. Axios interceptor catches 401 → calls `POST /auth/refresh` → rotates refresh token → retries original request transparently via queue
 4. `POST /auth/logout` → deletes hashed refresh token from DB + clears cookie
 
 ---
@@ -94,19 +98,22 @@ A production-ready, full-stack University ERP built with React, Node.js, and Pos
 ace-erp/
 ├── backend/
 │   ├── src/
-│   │   ├── controllers/   # Route handlers — asyncHandler + Zod validation
+│   │   ├── config/        # db (pool config), logger, socket, env (fail-fast validation)
+│   │   ├── controllers/   # asyncHandler + Zod validation + respond helper
 │   │   ├── services/      # Business logic + raw SQL queries
 │   │   ├── middleware/    # JWT auth (zero DB hit), audit log, rate limiter
 │   │   ├── routes/        # Express routers (17 modules)
-│   │   ├── utils/         # AppError, asyncHandler, validate
-│   │   └── validators/    # Zod schemas
-│   └── tests/             # Jest + Supertest (5 suites, 16 tests)
+│   │   ├── utils/         # AppError, asyncHandler, validate, respond
+│   │   └── validators/    # Zod schemas (student, course, exam, finance, hostel, library)
+│   ├── tests/             # Jest + Supertest (6 suites, 19 tests)
+│   └── indexes.sql        # 21 performance indexes — run once after schema
 └── frontend/
     └── src/
         ├── pages/         # admin/ faculty/ student/
         ├── components/    # Reusable UI — Card, Button, Modal, Table, MetricCard…
+        ├── hooks/         # useStudents, useFees, useAnalytics, useBooks
         ├── context/       # AuthContext (forced logout on refresh failure), ThemeContext
-        └── api/           # Axios client with refresh token interceptor + request queue
+        └── api/           # Axios client with refresh interceptor + request queue
 ```
 
 ---
@@ -115,7 +122,7 @@ ace-erp/
 
 Base URL: `https://ace-erp-backend.onrender.com/api/v1`
 
-All protected routes require `Authorization: Bearer <token>`.
+All protected routes require `Authorization: Bearer <token>`. All responses follow `{ success: true, data | ...pagination }`.
 
 | Module | Method | Endpoint |
 |--------|--------|----------|
@@ -170,10 +177,11 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 # Leave VITE_API_URL empty to use the Vite dev proxy
 
-# Apply schema
+# Apply schema + indexes
 psql $DATABASE_URL -f supabase_schema.sql
 psql $DATABASE_URL -f supabase_additions.sql
 psql $DATABASE_URL -f schema_fixes.sql
+psql $DATABASE_URL -f backend/indexes.sql
 
 # Seed demo data (48 students, 55 users, ~3000 fee records)
 npm --prefix backend run seed
@@ -210,7 +218,22 @@ VITE_API_URL=   # empty = use Vite proxy in dev; set to Render URL in production
 npm --prefix backend test
 ```
 
-5 test suites · 16 tests covering auth endpoints, student service, exam service, finance service, and attendance controller.
+6 test suites · 19 tests covering auth endpoints, student service, exam service, finance service, attendance controller, and analytics overview.
+
+---
+
+## Performance
+
+Query performance is covered by `backend/indexes.sql` — 21 indexes applied after schema creation:
+
+- `fees(student_id)`, `fees(status)`, `fees(due_date)`, `fees(payment_date)` — finance and analytics queries
+- `results(exam_id)`, `results(student_id)` — exam aggregations
+- `attendance_records(session_id)` — daily trend charts
+- `users(email)`, `users(created_at)`, `users(role)` — login and signup analytics
+- `refresh_tokens(token_hash)`, `refresh_tokens(user_id)` — token rotation
+- `notifications(recipient_id, read)` — unread count per user
+- `enrollments(student_id)`, `enrollments(course_id)` — course/student lookups
+- `exams(course_id)`, `exams(date)` — faculty exam list
 
 ---
 
@@ -220,6 +243,6 @@ npm --prefix backend test
 |---------|----------|------------|
 | Frontend | Vercel | Root: `frontend` · `VITE_API_URL=<render-url>` |
 | Backend | Render | Root: `backend` · Build: `npm ci && npm run build` · Start: `node dist/server.js` |
-| Database | Supabase | `DATABASE_URL` set in Render environment |
+| Database | Supabase | `DATABASE_URL` set in Render environment · run `indexes.sql` once after schema |
 
 CI runs on every push to `main` — TypeScript typecheck (both packages) → Jest tests → Docker build.

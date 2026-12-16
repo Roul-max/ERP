@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Book, ChevronLeft, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
 import client from '../../api/client';
@@ -7,38 +7,23 @@ import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
 import { toastError, toastSuccess } from '../../utils/toast';
+import { useBooks } from '../../hooks';
 
 const Library: React.FC = () => {
-  const [books, setBooks]       = useState<any[]>([]);
-  const [total, setTotal]       = useState(0);
-  const [page, setPage]         = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [q, setQ]               = useState('');
-  const [loading, setLoading]   = useState(false);
+  const [page, setPage]   = useState(1);
+  const [q, setQ]         = useState('');
   const { register, handleSubmit, reset } = useForm();
 
-  const fetchBooks = useCallback(async (p = page, search = q) => {
-    setLoading(true);
-    try {
-      const res = await client.get('/library', { params: { page: p, limit: 12, q: search } });
-      setBooks(res.data.books || []);
-      setTotal(res.data.total || 0);
-      setTotalPages(res.data.pages || 1);
-    } catch {
-      setBooks([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, q]);
-
-  useEffect(() => { fetchBooks(1, q); }, [q]);
-  useEffect(() => { fetchBooks(page, q); }, [page]);
+  const { data, loading, refetch } = useBooks({ page, limit: 12, q });
+  const books      = data?.books      ?? [];
+  const total      = data?.total      ?? 0;
+  const totalPages = data?.pages      ?? 1;
 
   const onSubmit = async (data: any) => {
     try {
       await client.post('/library', data);
       reset();
-      fetchBooks(1, q);
+      refetch();
       toastSuccess('Book added');
     } catch {
       toastError('Failed to add book');
@@ -50,7 +35,7 @@ const Library: React.FC = () => {
     try {
       await client.delete(`/library/${id}`);
       toastSuccess('Book deleted');
-      fetchBooks(page, q);
+      refetch();
     } catch {
       toastError('Failed to delete book');
     }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import client from '../../api/client';
 import StudentTable from '../../components/student/StudentTable';
 import StudentForm from '../../components/student/StudentForm';
@@ -6,38 +6,24 @@ import ConfirmModal from '../../components/ConfirmModal';
 import { Plus, Search, ChevronLeft, ChevronRight, RefreshCcw } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Button from '../../components/ui/Button';
+import { useStudents } from '../../hooks';
 
 const Students: React.FC = () => {
-  const [students, setStudents] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [filters, setFilters] = useState({ name: '', department: '', batch: '' });
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(false);
   const [sortConfig, setSortConfig] = useState({ field: 'createdAt', direction: 'desc' as 'asc' | 'desc' });
 
-  const fetchStudents = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await client.get('/students', {
-        params: { page, limit: 10, sortBy: sortConfig.field, sortOrder: sortConfig.direction, ...filters }
-      });
-      setStudents(res.data.students);
-      setTotalPages(res.data.pages);
-    } catch (error: any) {
-      setStudents([]);
-      setTotalPages(1);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, filters, sortConfig]);
+  const { data, loading, refetch } = useStudents({
+    page, limit: 10,
+    sortBy: sortConfig.field, sortOrder: sortConfig.direction,
+    ...filters,
+  });
 
-  useEffect(() => {
-    const t = setTimeout(fetchStudents, 300);
-    return () => clearTimeout(t);
-  }, [fetchStudents]);
+  const students = data?.students ?? [];
+  const totalPages = data?.pages ?? 1;
 
   const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFilters(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -100,8 +86,8 @@ const Students: React.FC = () => {
         </div>
       </div>
 
-      {isModalOpen && <StudentForm onClose={() => setIsModalOpen(false)} onSuccess={fetchStudents} initialData={editingStudent} />}
-      <ConfirmModal isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={async () => { if (deleteId) { await client.delete(`/students/${deleteId}`); fetchStudents(); } }} title="Delete Student" message="This will permanently remove the student and all associated records. This cannot be undone." confirmText="Delete" isDestructive />
+      {isModalOpen && <StudentForm onClose={() => setIsModalOpen(false)} onSuccess={refetch} initialData={editingStudent} />}
+      <ConfirmModal isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={async () => { if (deleteId) { await client.delete(`/students/${deleteId}`); refetch(); } }} title="Delete Student" message="This will permanently remove the student and all associated records. This cannot be undone." confirmText="Delete" isDestructive />
     </div>
   );
 };

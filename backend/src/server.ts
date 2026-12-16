@@ -1,12 +1,12 @@
 import http from 'http';
-import app from './app';
 import dotenv from 'dotenv';
+dotenv.config();
+import './config/env'; // fail fast on missing env vars
+import app from './app';
 import logger from './config/logger';
 import pool, { connectDB } from './config/db';
 import bcrypt from 'bcryptjs';
 import { initSocket } from './config/socket';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 5001;
 

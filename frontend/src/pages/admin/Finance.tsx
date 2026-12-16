@@ -14,6 +14,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import MetricCard from '../../components/ui/MetricCard';
 import SectionHeader from '../../components/ui/SectionHeader';
 import Skeleton from '../../components/ui/Skeleton';
+import { useFees, useAnalytics } from '../../hooks';
 
 // Group flat fee rows by student
 const groupByStudent = (fees: any[]) => {
@@ -27,64 +28,41 @@ const groupByStudent = (fees: any[]) => {
 };
 
 const Finance: React.FC = () => {
-  const [fees, setFees] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
-  const [summary, setSummary] = useState<{ totalAmount: number; paid: number; pending: number } | null>(null);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'All' | 'Paid' | 'Pending'>('All');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const { register, handleSubmit, reset } = useForm();
 
-  const fetchSummary = async () => {
-    try {
-      const res = await client.get('/analytics/overview', { ui: { silent: true } } as any);
-      const byStatus = res.data?.fees?.byStatus || {};
-      const paid = byStatus.Paid?.amount ?? 0;
-      const pending = byStatus.Pending?.amount ?? 0;
-      setSummary({ totalAmount: paid + pending, paid, pending });
-    } catch { setSummary(null); }
-  };
+  const { data: feesData, loading: feesLoading, refetch: refetchFees } = useFees({ page, limit: 100, status: filter });
+  const { data: analytics, loading: analyticsLoading } = useAnalytics();
 
-  const fetchFees = async (p = page) => {
-    try {
-      const params: any = { page: p, limit: 100 }; // load more so grouping works per page
-      if (filter !== 'All') params.status = filter;
-      const res = await client.get('/finance/all', { params });
-      setFees(res.data.fees || []);
-      setTotalPages(res.data.pages || 1);
-      setTotal(res.data.total || 0);
-    } catch { setFees([]); }
+  const fees       = feesData?.fees      ?? [];
+  const total      = feesData?.total     ?? 0;
+  const totalPages = feesData?.pages     ?? 1;
+  const loading    = feesLoading || analyticsLoading;
+
+  const byStatus   = analytics?.fees?.byStatus ?? {};
+  const summary    = {
+    paid:        byStatus.Paid?.amount    ?? 0,
+    pending:     byStatus.Pending?.amount ?? 0,
+    totalAmount: (byStatus.Paid?.amount ?? 0) + (byStatus.Pending?.amount ?? 0),
   };
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    Promise.all([
-      fetchFees(1),
-      fetchSummary(),
-      client.get('/students', { ui: { silent: true } } as any),
-    ])
-      .then(([,, studentsRes]) => {
-        if (!active) return;
-        setStudents(studentsRes.data.students || []);
-      })
-      .catch(() => { if (!active) return; })
-      .finally(() => { if (!active) return; setLoading(false); });
-    return () => { active = false; };
+    client.get('/students', { ui: { silent: true } } as any)
+      .then(r => setStudents(r.data.students || []))
+      .catch(() => {});
   }, []);
 
-  useEffect(() => { setPage(1); fetchFees(1); setExpanded(new Set()); }, [filter]);
+  useEffect(() => { setPage(1); setExpanded(new Set()); }, [filter]);
 
   const onSubmit = async (data: any) => {
     try {
       await client.post('/finance', { ...data, amount: Number(data.amount) });
       reset();
-      fetchFees(page);
-      fetchSummary();
+      refetchFees();
     } catch {}
   };
 
@@ -97,10 +75,10 @@ const Finance: React.FC = () => {
   };
 
   const feeStats = {
-    totalAmount: summary?.totalAmount ?? 0,
-    paid: summary?.paid ?? 0,
-    pending: summary?.pending ?? 0,
-    totalCount: total,
+    totalAmount: summary.totalAmount,
+    paid:        summary.paid,
+    pending:     summary.pending,
+    totalCount:  total,
   };
 
   const grouped = useMemo(() => {
@@ -285,10 +263,10 @@ const Finance: React.FC = () => {
             <span className="font-semibold text-slate-700 dark:text-slate-300">{totalPages}</span> · {total} records
           </p>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => { const p = Math.max(1, page - 1); setPage(p); fetchFees(p); setExpanded(new Set()); }} disabled={page === 1}>
+            <Button variant="secondary" size="sm" onClick={() => { const p = Math.max(1, page - 1); setPage(p); setExpanded(new Set()); }} disabled={page === 1}>
               <ChevronLeft size={14} /> Prev
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => { const p = Math.min(totalPages, page + 1); setPage(p); fetchFees(p); setExpanded(new Set()); }} disabled={page === totalPages}>
+            <Button variant="secondary" size="sm" onClick={() => { const p = Math.min(totalPages, page + 1); setPage(p); setExpanded(new Set()); }} disabled={page === totalPages}>
               Next <ChevronRight size={14} />
             </Button>
           </div>
