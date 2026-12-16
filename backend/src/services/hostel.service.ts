@@ -9,9 +9,22 @@ export const createRoom = async (data: any) => {
   return rows[0];
 };
 
-export const getAllRooms = async () => {
-  const { rows } = await pool.query(`SELECT * FROM hostel_rooms ORDER BY name, room_number`);
-  return rows;
+export const getAllRooms = async (query: any = {}) => {
+  const page  = Math.max(parseInt(query.page)  || 1, 1);
+  const limit = Math.min(Math.max(parseInt(query.limit) || 12, 1), 100);
+  const offset = (page - 1) * limit;
+  const type = String(query.type || '').trim();
+
+  const conditions: string[] = [];
+  const params: any[] = [];
+  let i = 1;
+  if (type) { conditions.push(`type=$${i++}`); params.push(type); }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const countRes = await pool.query(`SELECT COUNT(*)::int AS c FROM hostel_rooms ${where}`, params);
+  params.push(limit, offset);
+  const { rows } = await pool.query(`SELECT * FROM hostel_rooms ${where} ORDER BY name, room_number LIMIT $${i++} OFFSET $${i++}`, params);
+  return { rooms: rows, total: countRes.rows[0].c, page, pages: Math.max(1, Math.ceil(countRes.rows[0].c / limit)) };
 };
 
 export const updateRoom = async (id: string, data: any) => {

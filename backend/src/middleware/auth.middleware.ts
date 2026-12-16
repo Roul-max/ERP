@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import pool from '../config/db';
 
 export interface AuthUser {
   id: string;
@@ -35,35 +34,21 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
   try {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
-      id: string; name?: string; email?: string; role?: string;
+      id: string; name: string; email: string; role: string;
     };
 
-    // If the token carries full user claims, use them directly — no DB round-trip
-    if (decoded.name && decoded.email && decoded.role) {
-      req.user = {
-        id: decoded.id,
-        name: decoded.name,
-        email: decoded.email,
-        role: decoded.role as AuthUser['role'],
-        is_active: true,
-        avatar: null,
-        notif_email: true,
-        notif_in_app: true,
-        notif_sms: false,
-      };
-      return next();
-    }
-
-    // Fallback: fetch from DB (handles tokens issued before claims were added)
-    const { rows } = await pool.query(
-      `SELECT id, name, email, role, is_active, avatar, notif_email, notif_in_app, notif_sms FROM users WHERE id=$1`,
-      [decoded.id]
-    );
-    if (!rows[0]) {
-      return res.status(401).json({ message: 'Not authorized, user not found' });
-    }
-    req.user = rows[0];
-    next();
+    req.user = {
+      id: decoded.id,
+      name: decoded.name,
+      email: decoded.email,
+      role: decoded.role as AuthUser['role'],
+      is_active: true,
+      avatar: null,
+      notif_email: true,
+      notif_in_app: true,
+      notif_sms: false,
+    };
+    return next();
   } catch {
     return res.status(401).json({ message: 'Not authorized, token failed' });
   }

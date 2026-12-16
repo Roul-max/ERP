@@ -1,8 +1,8 @@
-# ACE-ERP — University ERP System
+# ACE ERP — University Management System
 
-A full-stack, production-ready University ERP with role-based access for **Admin**, **Faculty**, and **Student** users.
+A production-ready, full-stack University ERP built with React, Node.js, and PostgreSQL. Features role-based access for Admin, Faculty, and Student users with real-time notifications, analytics, and a complete academic management suite.
 
-**Live Demo → [ace-erp.vercel.app](https://ace-erp.vercel.app)**
+**Live Demo → [aceerp.vercel.app](https://aceerp.vercel.app)**
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -16,52 +16,26 @@ A full-stack, production-ready University ERP with role-based access for **Admin
 
 **Frontend**
 - React 18 + TypeScript + Vite
-- Tailwind CSS — dark/light mode
-- Recharts — analytics charts
-- React Hook Form + Zod — form validation
-- Socket.io client — real-time notifications
-- Axios — with refresh token interceptor
+- Tailwind CSS with dark/light mode
+- Recharts for analytics dashboards
+- React Hook Form + Zod for form validation
+- Axios with automatic JWT refresh token interceptor
+- Socket.io client for real-time notifications
 
 **Backend**
 - Node.js + Express + TypeScript
-- PostgreSQL (Supabase) — raw `pg` driver, no ORM
-- JWT access tokens (15min) + refresh token rotation (7d, httpOnly cookie)
-- Zod — request validation on all routes
-- Winston — structured logging
-- Socket.io — real-time broadcast
+- PostgreSQL via raw `pg` driver — no ORM
+- JWT access tokens (15 min) embedded with user claims — zero DB hit per request
+- Refresh token rotation (7 days) stored as SHA-256 hash in DB, served via httpOnly cookie
+- Zod validation on every route
+- Winston structured logging
+- Socket.io for real-time broadcast
 
 **Infrastructure**
 - Frontend: Vercel
 - Backend: Render
 - Database: Supabase (PostgreSQL)
-- CI: GitHub Actions — typecheck + tests + Docker build
-
----
-
-## Features
-
-### Admin
-- **Dashboard** — live KPI cards (students, fees, attendance rate, unread notifications)
-- **Students** — paginated CRUD with search, department/batch filters, sort
-- **Courses** — create/edit courses, assign faculty
-- **Attendance** — view attendance trends by day
-- **Exams & Results** — create exams, publish results with auto-grading (A+/A/B+…)
-- **Finance** — fee ledger grouped by student, PDF export, paid/pending breakdown
-- **HR & Payroll** — staff directory, monthly payroll summary by department
-- **Library** — book catalog with availability tracking
-- **Hostel** — room management with occupancy progress bars
-- **Timetable** — weekly schedule builder
-- **Documents** — base64 file upload/download
-- **Analytics & Reports** — fee collection chart, attendance trends, academic performance, CSV export
-- **Notifications** — broadcast to roles or individual users
-- **Audit Log** — full action trail
-- **Settings** — institution profile
-
-### Faculty
-- My Courses, Mark Attendance (from real enrollments), Create Exams, Publish Results
-
-### Student
-- My Attendance, My Fees (pay online), My Results, My Courses, Library, Documents
+- CI: GitHub Actions — typecheck + tests + Docker build on every push
 
 ---
 
@@ -78,106 +52,39 @@ A full-stack, production-ready University ERP with role-based access for **Admin
                                    └──────────────────────┘
 ```
 
-**Auth flow:**
-1. `POST /auth/login` → returns 15min JWT (stored in `localStorage`) + sets 7d refresh token in httpOnly cookie
-2. Axios interceptor catches 401 → calls `POST /auth/refresh` → rotates refresh token → retries original request
-3. `protect` middleware reads user claims directly from JWT payload — **zero DB hit per request**
-4. `POST /auth/logout` → deletes refresh token from DB + clears cookie
+**Auth flow**
+1. `POST /auth/login` → returns 15-min JWT (stored in `localStorage`) + sets 7-day refresh token in httpOnly cookie
+2. JWT payload carries `{ id, name, email, role }` — `protect` middleware reads claims directly, **no DB query per request**
+3. Axios interceptor catches 401 → calls `POST /auth/refresh` → rotates refresh token → retries original request transparently
+4. `POST /auth/logout` → deletes hashed refresh token from DB + clears cookie
 
 ---
 
-## Local Development
+## Features
 
-### Prerequisites
-- Node.js 20+
-- PostgreSQL (local, Docker, or Supabase)
+### Admin
+- **Dashboard** — live KPI cards, department breakdown, upcoming exams
+- **Students** — paginated CRUD with search, department/batch filters, sort
+- **Academics** — course management, batch/section configuration
+- **Attendance** — session-based attendance with daily trend charts
+- **Exams & Results** — create exams, publish results with auto-grading (A+/A/B+…)
+- **Finance** — fee ledger grouped by student, PDF export, paid/pending breakdown
+- **HR & Payroll** — staff directory, monthly payroll summary by department
+- **Library** — paginated book catalog with search and availability tracking
+- **Hostel** — paginated room management with occupancy bars and type filter
+- **Timetable** — weekly schedule builder
+- **Documents** — base64 file upload/download
+- **Analytics** — revenue trends, fee mix, attendance charts, academic performance
+- **Reports** — CSV export for attendance, fees, and performance data
+- **Notifications** — broadcast to roles or individual users via Socket.io
+- **Audit Log** — full action trail across all modules
+- **Settings** — institution profile management
 
-### 1. Clone & install
-```bash
-git clone https://github.com/your-username/ace-erp.git
-cd ace-erp
-npm --prefix backend install
-npm --prefix frontend install
-```
+### Faculty
+- My Courses, Mark Attendance (from real enrollments), Create Exams, Publish Results
 
-### 2. Configure environment
-
-```bash
-# Backend
-cp backend/.env.example backend/.env
-# Set DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL
-
-# Frontend
-cp frontend/.env.example frontend/.env
-# Leave VITE_API_URL empty to use the Vite proxy
-```
-
-### 3. Run the schema
-```bash
-# Apply to your Postgres DB
-psql $DATABASE_URL -f supabase_schema.sql
-psql $DATABASE_URL -f supabase_additions.sql
-psql $DATABASE_URL -f schema_fixes.sql
-```
-
-### 4. Seed demo data
-```bash
-npm --prefix backend run seed
-```
-
-### 5. Start
-```bash
-# Both together
-npm run dev
-
-# Or individually
-npm run dev:backend   # http://localhost:5001
-npm run dev:frontend  # http://localhost:5173
-```
-
----
-
-## API Overview
-
-Base URL: `http://localhost:5001/api/v1`
-
-All protected routes require `Authorization: Bearer <token>`.
-
-| Module | Endpoints |
-|--------|-----------|
-| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me` |
-| Students | `GET/POST /students`, `PUT/DELETE /students/:id` |
-| Courses | `GET/POST /courses`, `GET /courses/my` (faculty) |
-| Attendance | `POST /attendance`, `GET /attendance/my` |
-| Exams | `POST /exams`, `POST /exams/results`, `GET /exams/my-results` |
-| Finance | `GET /finance/all`, `GET /finance/my`, `PUT /finance/:id/pay` |
-| Analytics | `GET /analytics/overview?rangeDays=30` |
-| Notifications | `POST /notifications`, `GET /notifications` |
-| + 8 more | Library, Hostel, Timetable, Documents, Academics, Staff, Settings, Audit |
-
-Health check: `GET /api/v1/health` → `{ "status": "UP", "db": "UP" }`
-
----
-
-## Testing
-
-```bash
-npm --prefix backend test
-```
-
-5 test suites covering: auth endpoints, student service, exam service, finance service, attendance controller.
-
----
-
-## Deployment
-
-| Service | Platform | Config |
-|---------|----------|--------|
-| Frontend | Vercel | Root: `frontend`, `VITE_API_URL=<render-url>` |
-| Backend | Render | Root: `backend`, build: `npm ci && npm run build`, start: `node dist/server.js` |
-| Database | Supabase | Set `DATABASE_URL` in Render env vars |
-
-See [deployment notes](#) in the README for full env var list.
+### Student
+- My Attendance (per-course breakdown + low attendance warnings), My Fees (pay online), My Results (GPA calculator + PDF export), My Courses, Library, Documents
 
 ---
 
@@ -187,17 +94,132 @@ See [deployment notes](#) in the README for full env var list.
 ace-erp/
 ├── backend/
 │   ├── src/
-│   │   ├── controllers/   # Route handlers (asyncHandler + Zod validation)
-│   │   ├── services/      # Business logic + DB queries
-│   │   ├── middleware/    # auth (JWT, no DB hit), audit, rate limiter
-│   │   ├── routes/        # Express routers
+│   │   ├── controllers/   # Route handlers — asyncHandler + Zod validation
+│   │   ├── services/      # Business logic + raw SQL queries
+│   │   ├── middleware/    # JWT auth (zero DB hit), audit log, rate limiter
+│   │   ├── routes/        # Express routers (17 modules)
 │   │   ├── utils/         # AppError, asyncHandler, validate
 │   │   └── validators/    # Zod schemas
-│   └── tests/             # Jest + Supertest
+│   └── tests/             # Jest + Supertest (5 suites, 16 tests)
 └── frontend/
     └── src/
         ├── pages/         # admin/ faculty/ student/
-        ├── components/    # Reusable UI (Card, Button, Modal, Table…)
-        ├── context/       # AuthContext, ThemeContext
-        └── api/           # Axios client with refresh interceptor
+        ├── components/    # Reusable UI — Card, Button, Modal, Table, MetricCard…
+        ├── context/       # AuthContext (forced logout on refresh failure), ThemeContext
+        └── api/           # Axios client with refresh token interceptor + request queue
 ```
+
+---
+
+## API Reference
+
+Base URL: `https://ace-erp-backend.onrender.com/api/v1`
+
+All protected routes require `Authorization: Bearer <token>`.
+
+| Module | Method | Endpoint |
+|--------|--------|----------|
+| Auth | POST | `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Auth | GET | `/auth/me` |
+| Students | GET, POST | `/students` |
+| Students | PUT, DELETE | `/students/:id` |
+| Courses | GET, POST | `/courses` |
+| Courses | GET | `/courses/my` (faculty) |
+| Attendance | POST | `/attendance` |
+| Attendance | GET | `/attendance/my` |
+| Exams | POST | `/exams`, `/exams/results` |
+| Exams | GET | `/exams/faculty`, `/exams/my-results`, `/exams/:id/results` |
+| Finance | GET | `/finance/all`, `/finance/my` |
+| Finance | PUT | `/finance/:id/pay` |
+| Analytics | GET | `/analytics/overview` |
+| Staff | GET, POST | `/staff` |
+| Staff | PUT, DELETE | `/staff/:id` |
+| Staff | GET | `/staff/payroll/summary` |
+| Library | GET, POST | `/library` |
+| Library | PUT, DELETE | `/library/:id` |
+| Hostel | GET, POST | `/hostel` |
+| Hostel | PUT, DELETE | `/hostel/:id` |
+| Notifications | GET, POST | `/notifications` |
+| Audit | GET | `/audit` |
+| + more | | Timetable, Documents, Academics, Enrollments, Settings |
+
+Health check: `GET /api/v1/health` → `{ "status": "UP", "db": "UP" }`
+
+---
+
+## Local Development
+
+### Prerequisites
+- Node.js 20+
+- PostgreSQL (local, Docker, or Supabase)
+
+### Setup
+
+```bash
+git clone https://github.com/your-username/ace-erp.git
+cd ace-erp
+
+# Install dependencies
+npm --prefix backend install
+npm --prefix frontend install
+
+# Configure environment
+cp backend/.env.example backend/.env
+# Edit backend/.env — set DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL
+
+cp frontend/.env.example frontend/.env
+# Leave VITE_API_URL empty to use the Vite dev proxy
+
+# Apply schema
+psql $DATABASE_URL -f supabase_schema.sql
+psql $DATABASE_URL -f supabase_additions.sql
+psql $DATABASE_URL -f schema_fixes.sql
+
+# Seed demo data (48 students, 55 users, ~3000 fee records)
+npm --prefix backend run seed
+
+# Start both servers
+npm run dev
+# Backend → http://localhost:5001
+# Frontend → http://localhost:5173
+```
+
+### Environment Variables
+
+**Backend**
+```
+PORT=5001
+NODE_ENV=development
+DATABASE_URL=postgresql://...
+JWT_SECRET=<64-byte hex string>
+JWT_REFRESH_SECRET=<64-byte hex string>
+FRONTEND_URL=http://localhost:5173
+RESEND_API_KEY=<optional — for password reset emails>
+```
+
+**Frontend**
+```
+VITE_API_URL=   # empty = use Vite proxy in dev; set to Render URL in production
+```
+
+---
+
+## Testing
+
+```bash
+npm --prefix backend test
+```
+
+5 test suites · 16 tests covering auth endpoints, student service, exam service, finance service, and attendance controller.
+
+---
+
+## Deployment
+
+| Service | Platform | Key config |
+|---------|----------|------------|
+| Frontend | Vercel | Root: `frontend` · `VITE_API_URL=<render-url>` |
+| Backend | Render | Root: `backend` · Build: `npm ci && npm run build` · Start: `node dist/server.js` |
+| Database | Supabase | `DATABASE_URL` set in Render environment |
+
+CI runs on every push to `main` — TypeScript typecheck (both packages) → Jest tests → Docker build.
