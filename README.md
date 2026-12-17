@@ -80,7 +80,7 @@ A production-ready, full-stack University ERP built with React, Node.js, and Pos
 - **Attendance** — session-based attendance with daily trend charts
 - **Exams & Results** — create exams, publish results with auto-grading (A+/A/B+…)
 - **Finance** — fee ledger grouped by student, PDF export, paid/pending breakdown
-- **HR & Payroll** — staff directory, monthly payroll summary by department
+- **HR & Payroll** — staff directory, monthly payroll summary by departments
 - **Library** — paginated book catalog with search and availability tracking
 - **Hostel** — paginated room management with occupancy bars and type filter
 - **Timetable** — weekly schedule builder
